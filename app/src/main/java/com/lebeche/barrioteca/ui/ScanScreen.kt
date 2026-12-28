@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -21,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +39,7 @@ import com.lebeche.barrioteca.data.SlmsApi
 import com.lebeche.barrioteca.data.TxLog
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.launch
 
 @Composable
@@ -58,7 +58,7 @@ fun ScanScreen(member: Member) {
 
     fun runAction(raw: String) {
         val code = raw.trim()
-        if (code.isEmpty()) return
+        if (busy || code.isEmpty()) return
         scope.launch {
             busy = true
             val res = SlmsApi.performAction(action, code, if (action == "prestamo") member.id else null)
@@ -73,7 +73,7 @@ fun ScanScreen(member: Member) {
             Prefs.addLog(
                 context,
                 TxLog(
-                    id = System.currentTimeMillis().toString(),
+                    id = UUID.randomUUID().toString(),
                     timestamp = System.currentTimeMillis(),
                     timeLabel = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")),
                     action = action,
@@ -98,7 +98,7 @@ fun ScanScreen(member: Member) {
     BackHandler(enabled = scanning) { scanning = false }
 
     if (scanning) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize()) {
             IconButton(onClick = { scanning = false }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
             }
@@ -160,7 +160,7 @@ fun ScanScreen(member: Member) {
         }
 
         item {
-            androidx.compose.material3.TextButton(
+            TextButton(
                 onClick = { showUncatalogedDialog = true },
                 modifier = Modifier.fillMaxWidth()
             ) {

@@ -1,6 +1,7 @@
 package com.lebeche.barrioteca.data
 
 import com.lebeche.barrioteca.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -36,36 +37,43 @@ object SlmsApi {
         val message: String?
     )
 
-    private suspend fun get(action: String, params: Map<String, String>): ApiResult =
+    private suspend fun executeRequest(req: Request): ApiResult =
         withContext(Dispatchers.IO) {
-            val url = BuildConfig.API_BASE_URL.toHttpUrl().newBuilder().apply {
-                addQueryParameter("action", action)
-                params.forEach { (k, v) -> addQueryParameter(k, v) }
-            }.build()
-            val req = Request.Builder().url(url).get().build()
-            runCatching {
+            try {
                 client.newCall(req).execute().use { resp ->
-                    parse(resp.body?.string().orEmpty())
+                    val bodyText = resp.body.string()
+                    if (!resp.isSuccessful && bodyText.isBlank()) {
+                        return@withContext ApiResult(false, null, null, "Error del servidor (${resp.code})")
+                    }
+                    parse(bodyText)
                 }
-            }.getOrElse { ApiResult(false, null, null, it.message ?: "Error de red") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ApiResult(false, null, null, e.message ?: "Error de red")
+            }
         }
 
-    private suspend fun post(action: String, body: JSONObject): ApiResult =
-        withContext(Dispatchers.IO) {
-            val url = BuildConfig.API_BASE_URL.toHttpUrl().newBuilder()
-                .addQueryParameter("action", action)
-                .build()
-            val media = "application/json; charset=utf-8".toMediaType()
-            val req = Request.Builder().url(url)
-                .post(body.toString().toRequestBody(media))
-                .header("Accept", "application/json")
-                .build()
-            runCatching {
-                client.newCall(req).execute().use { resp ->
-                    parse(resp.body?.string().orEmpty())
-                }
-            }.getOrElse { ApiResult(false, null, null, it.message ?: "Error de red") }
-        }
+    private suspend fun get(action: String, params: Map<String, String>): ApiResult {
+        val url = BuildConfig.API_BASE_URL.toHttpUrl().newBuilder().apply {
+            addQueryParameter("action", action)
+            params.forEach { (k, v) -> addQueryParameter(k, v) }
+        }.build()
+        val req = Request.Builder().url(url).get().build()
+        return executeRequest(req)
+    }
+
+    private suspend fun post(action: String, body: JSONObject): ApiResult {
+        val url = BuildConfig.API_BASE_URL.toHttpUrl().newBuilder()
+            .addQueryParameter("action", action)
+            .build()
+        val media = "application/json; charset=utf-8".toMediaType()
+        val req = Request.Builder().url(url)
+            .post(body.toString().toRequestBody(media))
+            .header("Accept", "application/json")
+            .build()
+        return executeRequest(req)
+    }
 
     private fun parse(text: String): ApiResult {
         val trimmed = text.trim()
@@ -96,7 +104,7 @@ object SlmsApi {
         toHttpUrlOrNull()
             ?: BuildConfig.API_BASE_URL.toHttpUrlOrNull()!!
 
-    // ── Acciones ────────────────────────────────────────────────────
+    // ── Acciones ─────────────────────────────────────────────────────
     suspend fun verifyMember(memberId: String): ApiResult =
         get("verify-member", mapOf("member_id" to memberId))
 
@@ -120,30 +128,25 @@ object SlmsApi {
         get("book-detail", mapOf("id" to bookId))
 
     /** Envío de aviso de libro no catalogado al endpoint PHP del servidor. */
-    suspend fun reportUncatalogedBook(code: String, title: String, zone: String, name: String, email: String): ApiResult =
-        withContext(Dispatchers.IO) {
-            // El proxy del NAS se come el cuerpo POST a veces, usamos parámetros URL como en el resto de la API.
-            val url = BuildConfig.SITE_BASE_URL.toHttpUrl().newBuilder()
-                .addPathSegment("barrioteca")
-                .addPathSegment("reportar-libro.php")
-                .addQueryParameter("code", code)
-                .addQueryParameter("title", title)
-                .addQueryParameter("zone", zone)
-                .addQueryParameter("name", name)
-                .addQueryParameter("email", email)
-                .build()
-            
-            // Mandamos POST con un cuerpo vacío (ya que los parámetros viajan en la URL)
-            val media = "application/x-www-form-urlencoded".toMediaType()
-            val req = Request.Builder().url(url)
-                .post("".toRequestBody(media))
-                .header("Accept", "application/json")
-                .build()
-            
-            runCatching {
-                client.newCall(req).execute().use { resp ->
-                    parse(resp.body?.string().orEmpty())
-                }
-            }.getOrElse { ApiResult(false, null, null, it.message ?: "Error de red") }
-        }
+    suspend fun reportUncatalogedBook(code: String, title: String, zone: String, name: String, email: String): ApiResult {
+        // El proxy del NAS se come el cuerpo POST a veces, usamos parámetros URL como en el resto de la API.
+        val url = BuildConfig.SITE_BASE_URL.toHttpUrl().newBuilder()
+            .addPathSegment("barrioteca")
+            .addPathSegment("reportar-libro.php")
+            .addQueryParameter("code", code)
+            .addQueryParameter("title", title)
+            .addQueryParameter("zone", zone)
+            .addQueryParameter("name", name)
+            .addQueryParameter("email", email)
+            .build()
+
+        // Mandamos POST con un cuerpo vacío (ya que los parámetros viajan en la URL)
+        val media = "application/x-www-form-urlencoded".toMediaType()
+        val req = Request.Builder().url(url)
+            .post("".toRequestBody(media))
+            .header("Accept", "application/json")
+            .build()
+
+        return executeRequest(req)
+    }
 }

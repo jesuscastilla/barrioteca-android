@@ -19,14 +19,14 @@ fun ThemeToggle() {
         ThemeState.themeMode = nextMode
         Prefs.setThemeMode(context, nextMode)
     }) {
-        val icon = when (ThemeState.themeMode) {
-            1 -> Icons.Filled.DarkMode
-            2 -> Icons.Filled.LightMode
-            else -> Icons.Filled.SettingsBrightness
+        val (icon, description) = when (ThemeState.themeMode) {
+            1 -> Icons.Filled.LightMode to "Tema claro (pulsar para cambiar)"
+            2 -> Icons.Filled.DarkMode to "Tema oscuro (pulsar para cambiar)"
+            else -> Icons.Filled.SettingsBrightness to "Tema del sistema (pulsar para cambiar)"
         }
         Icon(
             imageVector = icon,
-            contentDescription = "Cambiar tema",
+            contentDescription = description,
             tint = MaterialTheme.colorScheme.primary
         )
     }

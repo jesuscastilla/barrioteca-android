@@ -14,7 +14,7 @@ object Prefs {
 
     private fun sp(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    // ── Preferencias generales ────────────────────────────────────
+    // ── Preferencias generales ───────────────────────────────────────
     fun getThemeMode(ctx: Context): Int = sp(ctx).getInt("theme_mode", 0) // 0=System, 1=Light, 2=Dark
     fun setThemeMode(ctx: Context, mode: Int) {
         sp(ctx).edit { putInt("theme_mode", mode) }
@@ -26,7 +26,7 @@ object Prefs {
 
     fun fcmToken(ctx: Context): String? = sp(ctx).getString("fcm_token", null)
 
-    // ── Socia activa ──────────────────────────────────────────────
+    // ── Socia activa ─────────────────────────────────────────────────
     fun saveMember(ctx: Context, m: Member) {
         val json = JSONObject().apply {
             put("id", m.id)
@@ -51,10 +51,13 @@ object Prefs {
     }
 
     fun clearMember(ctx: Context) {
-        sp(ctx).edit { remove("member") }
+        sp(ctx).edit {
+            remove("member")
+            remove("loans_snapshot")
+        }
     }
 
-    // ── Historial de operaciones ──────────────────────────────────
+    // ── Historial de operaciones ─────────────────────────────────────
     fun logs(ctx: Context): List<TxLog> {
         val raw = sp(ctx).getString("logs", null) ?: return emptyList()
         return runCatching {
@@ -103,7 +106,9 @@ object Prefs {
         }
     }
 
-    // ── Instantánea de préstamos (para detectar cambios) ──────────
+    // ── Instantánea de préstamos (para detectar cambios) ─────────────
+    fun hasLoansSnapshot(ctx: Context): Boolean = sp(ctx).contains("loans_snapshot")
+
     fun saveLoansSnapshot(ctx: Context, loans: List<Loan>) {
         val arr = JSONArray().apply {
             loans.forEach { l ->
@@ -140,7 +145,7 @@ object Prefs {
         }.getOrNull() ?: emptyList()
     }
 
-    // ── Instantánea del catálogo (para detectar libros nuevos) ────
+    // ── Instantánea del catálogo (para detectar libros nuevos) ───────
     fun saveCatalogIds(ctx: Context, ids: Set<String>) {
         sp(ctx).edit { putStringSet("catalog_ids", ids) }
     }
@@ -148,7 +153,7 @@ object Prefs {
     fun catalogIds(ctx: Context): Set<String> =
         sp(ctx).getStringSet("catalog_ids", emptySet()) ?: emptySet()
 
-    // ── Vencimientos ya notificados (evitar spam) ─────────────────
+    // ── Vencimientos ya notificados (evitar spam) ────────────────────
     fun notifiedDue(ctx: Context, loanId: String): String? =
         sp(ctx).getString("due_$loanId", null)
 

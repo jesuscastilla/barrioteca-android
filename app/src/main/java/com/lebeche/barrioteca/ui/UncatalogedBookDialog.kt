@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -21,11 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.lebeche.barrioteca.data.SlmsApi
+import kotlinx.coroutines.launch
 
 @Composable
 fun UncatalogedBookDialog(
@@ -106,7 +109,7 @@ fun UncatalogedBookDialog(
                         }
                         scope.launch {
                             sending = true
-                            val res = com.lebeche.barrioteca.data.SlmsApi.reportUncatalogedBook(initialCode, title, zone, name, email)
+                            val res = SlmsApi.reportUncatalogedBook(initialCode, title, zone, name, email)
                             sending = false
                             if (res.success) {
                                 Toast.makeText(context, "Aviso enviado correctamente a las monderas", Toast.LENGTH_LONG).show()
@@ -120,8 +123,8 @@ fun UncatalogedBookDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (sending) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            modifier = Modifier.height(20.dp),
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp
                         )
                     } else {

@@ -1,8 +1,9 @@
 package com.lebeche.barrioteca.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,10 +16,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,11 +43,18 @@ import java.util.Locale
 fun DashboardScreen(member: Member) {
     var loans by remember { mutableStateOf<List<Loan>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var retryKey by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(member.id, RefreshSignal.loansVersion) {
+    LaunchedEffect(member.id, RefreshSignal.loansVersion, retryKey) {
         loading = true
+        error = null
         val res = SlmsApi.memberLoans(member.id)
-        loans = if (res.success) parseLoans(res.list) else emptyList()
+        if (res.success) {
+            loans = parseLoans(res.list)
+        } else {
+            error = res.message ?: "No se pudieron cargar tus préstamos."
+        }
         loading = false
     }
 
@@ -102,10 +112,30 @@ fun DashboardScreen(member: Member) {
         when {
             loading -> {
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    horizontalArrangement = Arrangement.Center
                 ) {
                     CircularProgressIndicator()
+                }
+            }
+            error != null -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        error!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedButton(onClick = { retryKey++ }) {
+                        Text("Reintentar")
+                    }
                 }
             }
             loans.isEmpty() -> {
@@ -115,16 +145,23 @@ fun DashboardScreen(member: Member) {
                 )
             }
             else -> {
-                // Adapt to multiple columns using FlowRow
-                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
-                ) {
-                    loans.forEach { loan ->
-                        Box(modifier = Modifier.weight(1f, fill = false)) {
-                            LoanCard(loan)
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val columns = if (maxWidth >= 600.dp) 2 else 1
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        loans.chunked(columns).forEach { rowLoans ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowLoans.forEach { loan ->
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        LoanCard(loan)
+                                    }
+                                }
+                                repeat(columns - rowLoans.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
                 }
@@ -136,7 +173,7 @@ fun DashboardScreen(member: Member) {
 @Composable
 private fun LoanCard(loan: Loan) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(16.dp)) {

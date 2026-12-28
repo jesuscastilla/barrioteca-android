@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,11 +23,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,14 +53,21 @@ import com.lebeche.barrioteca.data.parseCatalog
 fun CatalogScreen(member: Member?) {
     var books by remember { mutableStateOf<List<CatalogBook>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var retryKey by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<CatalogBook?>(null) }
     var showUncatalogedDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(RefreshSignal.catalogVersion) {
+    LaunchedEffect(RefreshSignal.catalogVersion, retryKey) {
         loading = true
+        error = null
         val res = SlmsApi.catalogList()
-        books = if (res.success) parseCatalog(res.list) else emptyList()
+        if (res.success) {
+            books = parseCatalog(res.list)
+        } else {
+            error = res.message ?: "No se pudo cargar el catálogo."
+        }
         loading = false
     }
 
@@ -110,6 +119,22 @@ fun CatalogScreen(member: Member?) {
                 Modifier.fillMaxWidth().padding(vertical = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) { CircularProgressIndicator() }
+            error != null -> {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        error!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedButton(onClick = { retryKey++ }) {
+                        Text("Reintentar")
+                    }
+                }
+            }
             filtered.isEmpty() -> {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -121,7 +146,7 @@ fun CatalogScreen(member: Member?) {
                     )
                     Spacer(Modifier.height(16.dp))
                     if (member != null) {
-                        androidx.compose.material3.OutlinedButton(
+                        OutlinedButton(
                             onClick = { showUncatalogedDialog = true },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -135,7 +160,10 @@ fun CatalogScreen(member: Member?) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(filtered, key = { it.id.ifBlank { "${it.title}-${it.itemCode}" } }) { book ->
+                itemsIndexed(
+                    items = filtered,
+                    key = { index, book -> "${book.id}_${book.itemCode}_$index" }
+                ) { _, book ->
                     BookRow(book) { selected = book }
                 }
             }

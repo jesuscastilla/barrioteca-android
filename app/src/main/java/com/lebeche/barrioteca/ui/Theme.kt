@@ -79,13 +79,17 @@ private val AppShapes = Shapes(
 )
 
 @Composable
-fun BarriotecaTheme(content: @Composable () -> Unit) {
-    val isDark = when (ThemeState.themeMode) {
-        1 -> false
-        2 -> true
-        else -> isSystemInDarkTheme()
-    }
-    
+fun isAppDarkTheme(): Boolean = when (ThemeState.themeMode) {
+    1 -> false
+    2 -> true
+    else -> isSystemInDarkTheme()
+}
+
+@Composable
+fun BarriotecaTheme(
+    isDark: Boolean = isAppDarkTheme(),
+    content: @Composable () -> Unit
+) {
     val colorScheme = if (isDark) DarkColors else LightColors
 
     MaterialTheme(

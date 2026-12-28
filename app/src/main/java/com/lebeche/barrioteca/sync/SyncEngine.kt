@@ -6,6 +6,7 @@ import com.lebeche.barrioteca.data.Prefs
 import com.lebeche.barrioteca.data.SlmsApi
 import com.lebeche.barrioteca.data.parseLoans
 import com.lebeche.barrioteca.notif.Notifications
+import kotlinx.coroutines.CancellationException
 
 /**
  * Compara el estado de SLiMS con la última instantánea guardada y notifica
@@ -17,17 +18,32 @@ import com.lebeche.barrioteca.notif.Notifications
  */
 object SyncEngine {
 
-    suspend fun sync(context: Context) {
-        val member = Prefs.member(context) ?: return
+    /**
+     * Ejecuta la sincronización completa. Devuelve `true` si las consultas
+     * principales se completaron correctamente o `false` si hubo algún fallo de red.
+     */
+    suspend fun sync(context: Context): Boolean {
+        val member = Prefs.member(context) ?: return false
 
-        runCatching { syncMembership(context, member) }
-        runCatching { syncLoans(context, member.id) }
-        runCatching { syncCatalog(context) }
+        val memberOk = runStep { syncMembership(context, member) }
+        val loansOk = runStep { syncLoans(context, member.id) }
+        val catalogOk = runStep { syncCatalog(context) }
+        return memberOk && loansOk && catalogOk
     }
 
-    private suspend fun syncMembership(context: Context, old: Member) {
+    private suspend fun runStep(block: suspend () -> Boolean): Boolean {
+        return try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private suspend fun syncMembership(context: Context, old: Member): Boolean {
         val res = SlmsApi.verifyMember(old.id)
-        if (!res.success || res.data == null) return
+        if (!res.success || res.data == null) return false
 
         val name = res.data.optString("member_name", old.name)
         val expire = if (res.data.isNull("expire_date")) null else res.data.optString("expire_date")
@@ -35,14 +51,15 @@ object SyncEngine {
         Prefs.saveMember(context, Member(old.id, name, expire, expired))
 
         if (expired) {
-            if (!Prefs.notifiedMembership(context, "expired")) {
+            val expiredKey = "expired_${expire ?: "unknown"}"
+            if (!Prefs.notifiedMembership(context, expiredKey)) {
                 Notifications.notify(
                     context,
                     "Membresía caducada",
                     "Tu carné de socia ha caducado. Pásate por la biblioteca para renovarlo.",
                     2001
                 )
-                Prefs.markNotifiedMembership(context, "expired")
+                Prefs.markNotifiedMembership(context, expiredKey)
             }
         } else if (expire != null) {
             val days = DateUtils.daysUntil(expire)
@@ -53,30 +70,34 @@ object SyncEngine {
                 Prefs.markNotifiedMembership(context, expire)
             }
         }
+        return true
     }
 
-    private suspend fun syncLoans(context: Context, memberId: String) {
+    private suspend fun syncLoans(context: Context, memberId: String): Boolean {
         val res = SlmsApi.memberLoans(memberId)
-        if (!res.success) return
+        if (!res.success) return false
 
         val loans = parseLoans(res.list)
-        val previous = Prefs.loansSnapshot(context)
-        val prevIds = previous.map { it.loanId }.toSet()
-        val currIds = loans.map { it.loanId }.toSet()
+        val hadSnapshot = Prefs.hasLoansSnapshot(context)
+        if (hadSnapshot) {
+            val previous = Prefs.loansSnapshot(context)
+            val prevIds = previous.map { it.loanId }.toSet()
+            val currIds = loans.map { it.loanId }.toSet()
 
-        // Préstamos nuevos
-        for (l in loans.filter { it.loanId !in prevIds }) {
-            Notifications.notify(
-                context,
-                "Nuevo préstamo",
-                "${l.title} — vence el ${DateUtils.formatDate(l.dueDate)}.",
-                idFor(l.loanId)
-            )
-        }
+            // Préstamos nuevos
+            for (l in loans.filter { it.loanId !in prevIds }) {
+                Notifications.notify(
+                    context,
+                    "Nuevo préstamo",
+                    "${l.title} — vence el ${DateUtils.formatDate(l.dueDate)}.",
+                    idFor(l.loanId)
+                )
+            }
 
-        // Devoluciones (ya no están en el listado)
-        for (l in previous.filter { it.loanId !in currIds }) {
-            Notifications.notify(context, "Libro devuelto", l.title, idFor(l.loanId))
+            // Devoluciones (ya no están en el listado)
+            for (l in previous.filter { it.loanId !in currIds }) {
+                Notifications.notify(context, "Libro devuelto", l.title, idFor(l.loanId))
+            }
         }
 
         // Préstamos próximos a vencer (una sola vez por préstamo y fecha)
@@ -96,11 +117,12 @@ object SyncEngine {
         }
 
         Prefs.saveLoansSnapshot(context, loans)
+        return true
     }
 
-    private suspend fun syncCatalog(context: Context) {
+    private suspend fun syncCatalog(context: Context): Boolean {
         val res = SlmsApi.catalogList()
-        if (!res.success || res.list == null) return
+        if (!res.success || res.list == null) return false
 
         val ids = linkedSetOf<String>()
         for (i in 0 until res.list.length()) {
@@ -116,6 +138,7 @@ object SyncEngine {
             Notifications.notify(context, "Novedades en la biblioteca", msg, 2002)
         }
         Prefs.saveCatalogIds(context, ids)
+        return true
     }
 
     private fun idFor(loanId: String): Int = (loanId.hashCode() and 0x7fffff) + 3000

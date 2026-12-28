@@ -1,8 +1,8 @@
 package com.lebeche.barrioteca.ui
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,7 +68,15 @@ fun AboutScreen() {
             Button(
                 onClick = {
                     val intent = Intent(Intent.ACTION_VIEW, "https://www.corrientelebeche.es".toUri())
-                    context.startActivity(intent)
+                    try {
+                        context.startActivity(intent)
+                    } catch (_: Exception) {
+                        Toast.makeText(
+                            context,
+                            "No hay ningún navegador disponible.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {

@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -85,7 +86,7 @@ fun LoginScreen(onLoggedIn: (Member) -> Unit) {
     BackHandler(enabled = scanning) { scanning = false }
 
     if (scanning) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize()) {
             IconButton(onClick = { scanning = false }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
             }
@@ -98,9 +99,7 @@ fun LoginScreen(onLoggedIn: (Member) -> Unit) {
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -151,7 +150,7 @@ fun LoginScreen(onLoggedIn: (Member) -> Unit) {
             modifier = Modifier.fillMaxWidth()
         ) {
             if (loading) CircularProgressIndicator(
-                modifier = Modifier.height(20.dp),
+                modifier = Modifier.size(20.dp),
                 strokeWidth = 2.dp
             ) else Text("Entrar")
         }
@@ -172,8 +171,8 @@ fun LoginScreen(onLoggedIn: (Member) -> Unit) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(Icons.Filled.QrCodeScanner, contentDescription = "Escanear carné")
-            Spacer(Modifier.height(0.dp))
-            Text("  Escanear carné (QR o código de barras)")
+            Spacer(Modifier.width(8.dp))
+            Text("Escanear carné (QR o código de barras)")
         }
 
         if (error != null) {

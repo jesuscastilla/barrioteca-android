@@ -2,14 +2,13 @@ package com.lebeche.barrioteca.ui
 
 import android.content.Intent
 import android.widget.Toast
-import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,22 +20,29 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.lebeche.barrioteca.data.Member
+import com.lebeche.barrioteca.data.RefreshSignal
 import com.lebeche.barrioteca.sync.SyncEngine
 import kotlinx.coroutines.launch
 
@@ -44,6 +50,7 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(member: Member, onLogout: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var syncing by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -62,7 +69,7 @@ fun SettingsScreen(member: Member, onLogout: () -> Unit) {
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(16.dp))
-    
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -85,24 +92,44 @@ fun SettingsScreen(member: Member, onLogout: () -> Unit) {
                     )
                 }
             }
-    
+
             Spacer(Modifier.height(16.dp))
-    
+
             Button(
                 onClick = {
                     scope.launch {
-                        SyncEngine.sync(context)
-                        Toast.makeText(context, "Sincronización completada", Toast.LENGTH_SHORT).show()
+                        syncing = true
+                        val ok = SyncEngine.sync(context)
+                        syncing = false
+                        if (ok) {
+                            RefreshSignal.bumpCatalog()
+                            RefreshSignal.bumpLoans()
+                            Toast.makeText(context, "Sincronización completada", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "No se pudo sincronizar. Revisa tu conexión.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 },
+                enabled = !syncing,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Filled.Sync, contentDescription = "Sincronizar ahora")
-                Text("  Sincronizar ahora")
+                if (syncing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(Icons.Filled.Sync, contentDescription = "Sincronizar ahora")
+                    Text("  Sincronizar ahora")
+                }
             }
-    
+
             Spacer(Modifier.height(8.dp))
-    
+
             OutlinedButton(
                 onClick = {
                     val intent = Intent(Intent.ACTION_SENDTO).apply {
@@ -123,29 +150,37 @@ fun SettingsScreen(member: Member, onLogout: () -> Unit) {
                 Icon(Icons.Filled.Email, contentDescription = "Contactar administración")
                 Text("  Contactar administración")
             }
-    
+
             Spacer(Modifier.height(8.dp))
-    
+
             OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Cerrar sesión")
                 Text("  Cerrar sesión")
             }
-            
+
             Spacer(Modifier.height(8.dp))
 
             OutlinedButton(
                 onClick = {
                     val intent = Intent(Intent.ACTION_VIEW, "https://www.corrientelebeche.es".toUri())
-                    context.startActivity(intent)
+                    try {
+                        context.startActivity(intent)
+                    } catch (_: Exception) {
+                        Toast.makeText(
+                            context,
+                            "No hay ningún navegador disponible.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Visitar sitio web")
                 Text("  Visitar nuestra web")
             }
-    
+
             Spacer(Modifier.height(24.dp))
-    
+
             Text(
                 "Sobre la app",
                 style = MaterialTheme.typography.titleLarge,

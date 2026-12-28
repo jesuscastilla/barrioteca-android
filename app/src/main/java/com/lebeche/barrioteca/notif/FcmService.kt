@@ -4,6 +4,7 @@ import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.lebeche.barrioteca.data.Prefs
+import java.util.concurrent.atomic.AtomicInteger
 
 class FcmService : FirebaseMessagingService() {
 
@@ -17,14 +18,18 @@ class FcmService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        
+
         // Extrae el título y el cuerpo, ya sea de notification (FCM consola) o de data (backend propio)
         val title = message.notification?.title ?: message.data["title"] ?: "Barrioteca Acalencá"
         val body = message.notification?.body ?: message.data["body"] ?: ""
-        
+
         if (body.isNotBlank()) {
-            val id = System.currentTimeMillis().toInt()
+            val id = nextNotificationId.getAndIncrement()
             Notifications.notify(this, title, body, id)
         }
+    }
+
+    companion object {
+        private val nextNotificationId = AtomicInteger(10_000)
     }
 }

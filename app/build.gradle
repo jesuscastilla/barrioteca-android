@@ -62,10 +62,6 @@ android {
         buildConfig = true
     }
 
-    lint {
-        checkReleaseBuilds = false
-    }
-
 }
 
 dependencies {
@@ -140,7 +136,7 @@ publishing {
             groupId = 'com.lebeche.barrioteca'
             artifactId = 'barrioteca'
             version = android.defaultConfig.versionName
-            artifact("$buildDir/outputs/apk/release/app-release.apk") {
+            artifact(layout.buildDirectory.file('outputs/apk/release/app-release.apk')) {
                 extension = 'apk'
             }
         }
